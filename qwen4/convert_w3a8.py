@@ -990,6 +990,7 @@ def _convert_locked(src, dst, records, device, max_error, progress, interrupt, r
         print(f"Expert matrices by precision: {dict(totals)}", flush=True)
         manifest["memory_plan"] = placement_report(exact_component_sizes(records, manifest, writer.header), budget)
         print("Actual checkpoint placement estimate: " + format_placement(manifest["memory_plan"]), flush=True)
+        manifest["source_fingerprint"] = identity
         assets = write_bundle(writer, src, manifest)
         writer.finish()
         if progress:

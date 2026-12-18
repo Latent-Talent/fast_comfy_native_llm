@@ -30,7 +30,7 @@ class Qwen4PerformanceSuite:
     FUNCTION = "run"
     CATEGORY = "Native LLM API/Qwen4"
     OUTPUT_NODE = True
-    DESCRIPTION = "Fixed multi-method suite with isolated workers and incremental JSON. Select a checkpoint or [HF folder] and queue alone. Folder selections run conversion first. No tuning widgets."
+    DESCRIPTION = "Fixed multi-method suite with isolated workers and incremental JSON. Select a checkpoint or [HF folder] and queue alone. Folder selections reuse matching exports or convert once. No tuning widgets."
 
     @classmethod
     def IS_CHANGED(cls, **kwargs):
@@ -55,7 +55,7 @@ class Qwen4BuildAndBenchmark:
     FUNCTION = "run"
     CATEGORY = "Native LLM API/Qwen4"
     OUTPUT_NODE = True
-    DESCRIPTION = "Convert W3-first mixed W3/W4/W5/W6/W8 A8 with native memory handling, then run the entire fixed performance suite. Existing completed checkpoints are never overwritten."
+    DESCRIPTION = "Convert W3-first mixed W3/W4/W5/W6/W8 A8 with native memory handling, then run the entire fixed performance suite. Matching checkpoints skip conversion. Existing files are never overwritten."
 
     @classmethod
     def IS_CHANGED(cls, **kwargs):
@@ -66,8 +66,6 @@ class Qwen4BuildAndBenchmark:
         source_directory = resolve_source(folder_paths.models_dir, source_directory, source_folder)
         source, destination = model_paths(folder_paths.models_dir, source_directory, "")
         destination = destination.with_name(source.name + "-W3A8-Mixed.safetensors")
-        if destination.exists():
-            raise FileExistsError(f"Already converted or name in use. Select [LLM] {destination.name} in Qwen4 Performance Suite (Fixed) to benchmark the existing file.")
         converter = Qwen4W3A8Converter()
         start = perf_counter()
         result = converter.run(str(source), destination.name, True, 20.0, False,

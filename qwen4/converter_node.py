@@ -76,7 +76,12 @@ class Qwen4W3A8Converter:
             print(f"[Qwen4 converter] {placement}", flush=True)
             return {"ui": {"text": [f"Dry run: {summary}", placement]}, "result": (str(destination),)}
         if destination.exists():
-            raise FileExistsError(f"Destination already exists: {destination}")
+            from .reuse import reuse_export
+            self.last_conversion = reuse_export(source, destination, records, max_error_pct,
+                                                strata_tiles, progressive)
+            message = f"Reusing {destination.name} ({self.last_conversion['match']}). Quantization skipped."
+            print(f"[Qwen4 converter] {message}", flush=True)
+            return {"ui": {"text": [message]}, "result": (str(destination),)}
         if not torch.cuda.is_available():
             raise RuntimeError("Qwen4 W3A8 conversion node requires CUDA")
         mm.throw_exception_if_processing_interrupted()
