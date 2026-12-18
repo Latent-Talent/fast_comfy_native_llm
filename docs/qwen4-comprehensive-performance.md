@@ -8,7 +8,11 @@ Keep the complete source folder, including tokenizer, config, model code and
 all shards, in `ComfyUI/models/LLM/Qwen4-35B-A3B-Uncensored-Heretic-v3`.
 
 After restarting ComfyUI on this branch, add **Qwen4 Build and Benchmark
-(Fixed)** from Native LLM API / Qwen4. The source folder is already its default.
+(Fixed)** from Native LLM API / Qwen4. Choose the source_folder dropdown or leave it on (use source_directory)
+to use the typed path. The converter nodes offer the same dropdown.
+Qwen4 Performance Suite (Fixed) also accepts [HF folder] entries in
+clip_name and runs the build first. Only indexed, unquantized qwen4_moe
+folders under models/LLM are listed. Refresh ComfyUI after adding a folder.
 Queue it alone. It writes a canonical mixed checkpoint and launches the entire
 suite. If the completed checkpoint already exists, select it in **Qwen4
 Performance Suite (Fixed)** instead: never overwrite a completed export.

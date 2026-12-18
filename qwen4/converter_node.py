@@ -3,6 +3,7 @@ import gc
 from pathlib import Path
 
 from .convert_w3a8 import source_plan, convert, estimate_plan
+from .source_folders import MANUAL, folder_input, resolve_source
 from .memory import format_placement
 
 
@@ -39,6 +40,7 @@ class Qwen4W3A8Converter:
             "restart_partial": ("BOOLEAN", {"default": False, "tooltip": "Off automatically resumes an interrupted conversion using identical source, settings and compatible software. Turn on only to discard the existing unfinished conversion for this output filename and start over. Never deletes the original model or a completed checkpoint."}),
         }, "optional": {
             "strata_tiles": ("BOOLEAN", {"default": False, "tooltip": "Experimental W3/W4 N16 K256 tile storage. Updated native loader restores canonical bytes on CPU. No direct Strata CUDA support yet."}),
+            "source_folder": folder_input(),
         }}
 
     RETURN_TYPES = ("STRING",)
@@ -53,13 +55,14 @@ class Qwen4W3A8Converter:
         # File-producing operation: never silently reuse a cached result.
         return float("nan")
 
-    def run(self, source_directory, output_filename, int8_embeddings, max_error_pct, dry_run, mtp_w4a8=False, restart_partial=False, int8_output_head=False, max_experts_per_batch=16, strata_tiles=False, expert_bits=3, progressive=False):
+    def run(self, source_directory, output_filename, int8_embeddings, max_error_pct, dry_run, mtp_w4a8=False, restart_partial=False, int8_output_head=False, max_experts_per_batch=16, strata_tiles=False, expert_bits=3, progressive=False, source_folder=MANUAL):
         import folder_paths
         import comfy.model_management as mm
         from comfy.utils import ProgressBar
         from .. import shared_clip_cache
         import torch
 
+        source_directory = resolve_source(folder_paths.models_dir, source_directory, source_folder)
         source, destination = model_paths(folder_paths.models_dir, source_directory, output_filename)
         if strata_tiles and (not output_filename.strip() or output_filename == "Qwen4-35B-A3B-Uncensored-W3A8.safetensors"):
             source, destination = model_paths(folder_paths.models_dir, source_directory, source.name + "-W3A8-Tiles.safetensors")

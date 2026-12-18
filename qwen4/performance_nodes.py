@@ -4,6 +4,7 @@ from time import perf_counter
 
 from .benchmark_node import Qwen4Benchmark, DEFAULT_PROMPT
 from .converter_node import Qwen4W3A8Converter, model_paths
+from .source_folders import MANUAL, PREFIX, folder_input, resolve_source, suite_choices
 from .loader_node import LLM_PREFIX, model_names, checkpoint_path
 
 SOURCE = "Qwen4-35B-A3B-Uncensored-Heretic-v3"
@@ -21,20 +22,24 @@ class Qwen4PerformanceSuite:
     @classmethod
     def INPUT_TYPES(cls):
         import folder_paths
-        return {"required": {"clip_name": (model_names(folder_paths),)}}
+        choices = suite_choices(folder_paths.models_dir, model_names(folder_paths))
+        return {"required": {"clip_name": (choices, {"tooltip": "Select a converted checkpoint or [HF folder] to build a mixed checkpoint and benchmark it."})}}
 
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("report_path", "report_json")
     FUNCTION = "run"
     CATEGORY = "Native LLM API/Qwen4"
     OUTPUT_NODE = True
-    DESCRIPTION = "Fixed multi-method suite with isolated workers and incremental JSON. Select the converted checkpoint and queue alone. No tuning widgets."
+    DESCRIPTION = "Fixed multi-method suite with isolated workers and incremental JSON. Select a checkpoint or [HF folder] and queue alone. Folder selections run conversion first. No tuning widgets."
 
     @classmethod
     def IS_CHANGED(cls, **kwargs):
         return float("nan")
 
     def run(self, clip_name):
+        if clip_name.startswith(PREFIX):
+            built = Qwen4BuildAndBenchmark().run("", source_folder=clip_name[len(PREFIX):])
+            return {"ui": built["ui"], "result": built["result"][1:]}
         return run_suite(clip_name)
 
 
@@ -42,7 +47,8 @@ class Qwen4BuildAndBenchmark:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {"source_directory": ("STRING", {"default": SOURCE,
-            "tooltip": "Original local Hugging Face model folder under models/LLM, or absolute path."})}}
+            "tooltip": "Original local Hugging Face model folder under models/LLM, or absolute path."})},
+                "optional": {"source_folder": folder_input()}}
 
     RETURN_TYPES = ("STRING", "STRING", "STRING")
     RETURN_NAMES = ("checkpoint_path", "report_path", "report_json")
@@ -55,10 +61,13 @@ class Qwen4BuildAndBenchmark:
     def IS_CHANGED(cls, **kwargs):
         return float("nan")
 
-    def run(self, source_directory):
+    def run(self, source_directory, source_folder=MANUAL):
         import folder_paths
+        source_directory = resolve_source(folder_paths.models_dir, source_directory, source_folder)
         source, destination = model_paths(folder_paths.models_dir, source_directory, "")
         destination = destination.with_name(source.name + "-W3A8-Mixed.safetensors")
+        if destination.exists():
+            raise FileExistsError(f"Already converted or name in use. Select [LLM] {destination.name} in Qwen4 Performance Suite (Fixed) to benchmark the existing file.")
         converter = Qwen4W3A8Converter()
         start = perf_counter()
         result = converter.run(str(source), destination.name, True, 20.0, False,
@@ -76,7 +85,8 @@ class Qwen4MixedPrecisionConverter:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {"source_directory": ("STRING", {"default": SOURCE}),
-                             "expert_precision": (["W3A8", "W4A8", "W5A8", "W6A8", "W8A8"],)}}
+                             "expert_precision": (["W3A8", "W4A8", "W5A8", "W6A8", "W8A8"],)},
+                "optional": {"source_folder": folder_input()}}
 
     RETURN_TYPES = ("STRING",)
     RETURN_NAMES = ("checkpoint_path",)
@@ -89,8 +99,9 @@ class Qwen4MixedPrecisionConverter:
     def IS_CHANGED(cls, **kwargs):
         return float("nan")
 
-    def run(self, source_directory, expert_precision):
+    def run(self, source_directory, expert_precision, source_folder=MANUAL):
         import folder_paths
+        source_directory = resolve_source(folder_paths.models_dir, source_directory, source_folder)
         source, destination = model_paths(folder_paths.models_dir, source_directory, "")
         bits = int(expert_precision[1])
         return Qwen4W3A8Converter().run(
